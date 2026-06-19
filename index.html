@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ghost — Tests that write themselves. And fix themselves.</title>
+  <meta name="description" content="Ghost is a local-first AI agent that watches your Python project, generates pytest suites for every change, runs them, and autonomously heals failures.">
+  <meta property="og:title" content="Ghost — Tests that write themselves. And fix themselves.">
+  <meta property="og:description" content="Ghost is a local-first AI agent that watches your Python project, generates pytest suites for every change, runs them, and autonomously heals failures.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ghost-test.ai">
+  <meta property="og:image" content="og-image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ghost — Tests that write themselves. And fix themselves.">
+  <meta name="twitter:description" content="Ghost is a local-first AI agent that watches your Python project, generates pytest suites for every change, runs them, and autonomously heals failures.">
+  <meta name="twitter:image" content="og-image.jpg">
+  <link rel="canonical" href="https://ghost-test.ai">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23EFEAE0'/%3E%3Cpath d='M50 15c-15 0-25 11-25 26v35c0 3 2 5 5 5h5l6-6 6 6h6l6-6 6 6h5c3 0 5-2 5-5V41c0-15-10-26-25-26z' fill='%23FF4D1C'/%3E%3Ccircle cx='40' cy='45' r='4' fill='%23EFEAE0'/%3E%3Ccircle cx='60' cy='45' r='4' fill='%23EFEAE0'/%3E%3C/svg%3E">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Ghost","description":"Ghost is a local-first AI agent that watches your Python project, generates pytest suites for every change, runs them, and autonomously heals failures.","operatingSystem":"Cross-Platform","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","license":"MIT"}}</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<style>
+/* ===== Lenis Required CSS ===== */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+:root {
+  --bg: #EFEAE0;
+  --bg-2: #E8E1D2;
+  --bg-3: #F5F1E8;
+  --ink: #14130F;
+  --ink-2: #5C5A52;
+  --ink-3: #8E8B82;
+  --accent: #FF4D1C;
+  --accent-2: #D63E14;
+  --accent-soft: #FFB89A;
+  --surface: #FFFFFF;
+  --border: rgba(20, 19, 15, 0.12);
+  --border-strong: rgba(20, 19, 15, 0.25);
+  --code-bg: #1A1814;
+  --code-text: #E8E3D8;
+  --code-accent: #FF8B5C;
+  --code-dim: #6B6760;
+  --green: #00A878;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  cursor: none;
+}
+
+@media (max-width: 768px) { body { cursor: auto; } }
+
+::selection { background: var(--accent); color: var(--bg); }
+
+.serif { font-family: 'Fraunces', Georgia, serif; font-feature-settings: 'ss01' on; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+em { font-style: italic; font-family: 'Fraunces', serif; font-weight: 300; }
+
+/* ===== Custom Cursor ===== */
+.cursor-dot, .cursor-ring {
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 9999;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: difference;
+}
+.cursor-dot { width: 6px; height: 6px; background: #fff; transition: width 0.3s, height 0.3s; }
+.cursor-ring {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(255,255,255,0.5);
+  transition: width 0.4s cubic-bezier(0.65,0,0.35,1), height 0.4s cubic-bezier(0.65,0,0.35,1), border-color 0.3s;
+}
+.cursor-ring.hover { width: 64px; height: 64px; border-color: var(--accent); }
+.cursor-dot.hover { width: 0; height: 0; }
+@media (max-width: 768px) { .cursor-dot, .cursor-ring { display: none; } }
+
+/* ===== Preloader ===== */
+.preloader {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column;
+  transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+.preloader.done { opacity: 0; visibility: hidden; }
+.preloader-text {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(4rem, 12vw, 10rem);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  display: flex; overflow: hidden; line-height: 1;
+}
+.preloader-text span {
+  display: inline-block;
+  transform: translateY(110%);
+  animation: preloaderUp 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.preloader-text span:nth-child(1) { animation-delay: 0.05s; }
+.preloader-text span:nth-child(2) { animation-delay: 0.12s; }
+.preloader-text span:nth-child(3) { animation-delay: 0.19s; }
+.preloader-text span:nth-child(4) { animation-delay: 0.26s; }
+.preloader-text span:nth-child(5) { animation-delay: 0.33s; }
+@keyframes preloaderUp { to { transform: translateY(0); } }
+.preloader-bar { margin-top: 2rem; width: 200px; height: 1px; background: var(--border); overflow: hidden; }
+.preloader-progress { height: 100%; background: var(--ink); width: 0; animation: progress 1.8s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes progress { to { width: 100%; } }
+.preloader-label { margin-top: 1rem; font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-2); opacity: 0; animation: fadeIn 0.6s ease 0.5s forwards; }
+@keyframes fadeIn { to { opacity: 1; } }
+
+/* ===== 3D Canvas ===== */
+#webgl {
+  position: fixed; top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  z-index: 1; pointer-events: none;
+}
+
+/* ===== Navigation ===== */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 1.5rem 2rem;
+  transition: background 0.4s ease, padding 0.4s ease, border-color 0.4s ease;
+  border-bottom: 1px solid transparent;
+}
+.nav.scrolled {
+  background: rgba(239, 234, 224, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 1rem 2rem;
+  border-bottom-color: var(--border);
+}
+.nav-inner { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+.nav-logo {
+  display: flex; align-items: center; gap: 0.6rem;
+  font-family: 'Fraunces', serif; font-size: 1.5rem;
+  font-weight: 400; letter-spacing: -0.02em;
+  color: var(--ink); text-decoration: none;
+}
+.nav-logo svg { width: 28px; height: 28px; }
+.nav-links { display: flex; gap: 2.5rem; align-items: center; }
+.nav-links a {
+  font-size: 0.875rem; color: var(--ink-2); text-decoration: none;
+  position: relative; transition: color 0.3s;
+}
+.nav-links a::after {
+  content: ''; position: absolute; bottom: -4px; left: 0;
+  width: 0; height: 1px; background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.65,0,0.35,1);
+}
+.nav-links a:hover { color: var(--ink); }
+.nav-links a:hover::after { width: 100%; }
+.nav-actions { display: flex; gap: 1rem; align-items: center; }
+@media (max-width: 900px) { .nav-links { display: none; } }
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 0.85rem 1.5rem; font-size: 0.9rem; font-weight: 500;
+  border-radius: 100px; text-decoration: none;
+  transition: all 0.3s cubic-bezier(0.65,0,0.35,1);
+  border: 1px solid transparent; position: relative; overflow: hidden; white-space: nowrap;
+}
+.btn-lg { padding: 1.1rem 1.8rem; font-size: 1rem; }
+.btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; transform: translateY(-2px); }
+.btn-ghost { background: transparent; color: var(--ink); border-color: var(--border-strong); }
+.btn-ghost:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.btn-arrow { transition: transform 0.3s; }
+.btn:hover .btn-arrow { transform: translateX(4px); }
+.btn-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; background: rgba(255,255,255,0.15);
+  border-radius: 50%; font-size: 0.7rem; font-family: 'JetBrains Mono', monospace;
+}
+
+/* ===== Layout ===== */
+section { position: relative; z-index: 2; }
+.container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; }
+.container-narrow { max-width: 860px; margin: 0 auto; padding: 0 2rem; }
+
+.section-header { margin-bottom: 5rem; max-width: 1400px; padding: 0 2rem; margin-left: auto; margin-right: auto; }
+.section-eyebrow {
+  font-size: 0.75rem; letter-spacing: 0.25em; text-transform: uppercase;
+  color: var(--accent); font-weight: 500; margin-bottom: 1.5rem;
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.section-eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--accent); }
+.section-title {
+  font-family: 'Fraunces', serif; font-size: clamp(2.5rem, 6vw, 5rem);
+  font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; color: var(--ink);
+}
+
+/* ===== Hero ===== */
+.hero {
+  min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+  padding: 8rem 2rem 4rem; position: relative; z-index: 2;
+}
+.hero-content { max-width: 1400px; margin: 0 auto; width: 100%; }
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  font-size: 0.8rem; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--ink-2); margin-bottom: 2.5rem;
+  padding: 0.5rem 1rem; border: 1px solid var(--border);
+  border-radius: 100px; background: rgba(255,255,255,0.4); backdrop-filter: blur(10px);
+}
+.hero-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; position: relative; }
+.hero-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: var(--accent); opacity: 0.3; animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); opacity: 0.3; } 50% { transform: scale(1.6); opacity: 0; } }
+
+.hero-title {
+  font-family: 'Fraunces', serif; font-size: clamp(3rem, 9vw, 8.5rem);
+  font-weight: 300; line-height: 0.98; letter-spacing: -0.045em;
+  margin-bottom: 2.5rem; max-width: 1100px;
+}
+.hero-title em { font-style: italic; color: var(--accent); font-weight: 300; }
+.hero-title .line { display: block; overflow: hidden; }
+.hero-title .line-inner { display: block; }
+
+.hero-sub {
+  font-size: clamp(1rem, 1.5vw, 1.25rem); line-height: 1.5;
+  color: var(--ink-2); max-width: 540px; margin-bottom: 3rem; font-weight: 400;
+}
+.hero-cta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 4rem; }
+.hero-scroll {
+  position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
+  font-size: 0.7rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--ink-3);
+}
+.scroll-line { width: 1px; height: 40px; background: linear-gradient(to bottom, var(--ink-3), transparent); position: relative; overflow: hidden; }
+.scroll-line::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 50%; background: var(--accent); animation: scrollDown 2s infinite; }
+@keyframes scrollDown { 0% { top: -50%; } 100% { top: 100%; } }
+
+/* Parallax layers */
+.parallax-layer { will-change: transform; }
+
+/* ===== Marquee ===== */
+.marquee-section { padding: 3rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg); overflow: hidden; position: relative; z-index: 3; }
+.marquee { display: flex; overflow: hidden; white-space: nowrap; }
+.marquee-track { display: flex; align-items: center; gap: 3rem; animation: marquee 30s linear infinite; padding-right: 3rem; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee-item { font-family: 'Fraunces', serif; font-size: clamp(2rem, 5vw, 4rem); font-weight: 300; letter-spacing: -0.02em; color: var(--ink); }
+.marquee-dot { color: var(--accent); font-size: 1.5rem; }
+
+/* ===== Manifesto ===== */
+.manifesto { padding: 10rem 2rem; position: relative; z-index: 2; }
+.manifesto-inner { max-width: 1100px; margin: 0 auto; }
+.manifesto-label { font-size: 0.75rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent); margin-bottom: 2rem; font-weight: 500; }
+.manifesto-text { font-family: 'Fraunces', serif; font-size: clamp(1.5rem, 3.5vw, 3rem); font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; color: var(--ink); }
+.manifesto-text em { color: var(--accent); font-style: italic; }
+
+/* ===== How it works ===== */
+.how { padding: 8rem 0; position: relative; z-index: 2; }
+.how-grid { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+@media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; } }
+.how-step {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 24px; padding: 2.5rem; position: relative;
+  transition: transform 0.4s cubic-bezier(0.65,0,0.35,1), box-shadow 0.4s; overflow: hidden;
+}
+.how-step::before {
+  content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+  background: var(--accent); transform: scaleX(0); transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.65,0,0.35,1);
+}
+.how-step:hover { transform: translateY(-8px); box-shadow: 0 24px 60px -20px rgba(20,19,15,0.15); }
+.how-step:hover::before { transform: scaleX(1); }
+.step-num { font-family: 'Fraunces', serif; font-size: 4rem; font-weight: 300; line-height: 1; color: var(--accent); margin-bottom: 2rem; letter-spacing: -0.03em; }
+.how-step h3 { font-family: 'Fraunces', serif; font-size: 1.75rem; font-weight: 400; margin-bottom: 1rem; letter-spacing: -0.02em; }
+.how-step p { color: var(--ink-2); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
+.step-tag { display: inline-block; padding: 0.3rem 0.8rem; background: var(--bg); border: 1px solid var(--border); border-radius: 100px; font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--ink-2); }
+
+/* ===== Features ===== */
+.features { padding: 8rem 0; position: relative; z-index: 2; }
+.features-grid { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+@media (max-width: 1024px) { .features-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .features-grid { grid-template-columns: 1fr; } }
+.feature-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+  padding: 2rem; transition: all 0.4s cubic-bezier(0.65,0,0.35,1);
+  position: relative; overflow: hidden; min-height: 280px;
+  display: flex; flex-direction: column;
+}
+.feature-card:hover { transform: translateY(-4px); border-color: var(--ink); }
+.feature-card.featured { background: var(--ink); color: var(--bg); }
+.feature-card.featured .feature-icon { background: var(--accent); color: #fff; }
+.feature-card.featured .feature-desc { color: rgba(239,234,224,0.7); }
+.feature-icon {
+  width: 48px; height: 48px; border-radius: 12px; background: var(--bg);
+  display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; transition: all 0.3s;
+}
+.feature-card:hover .feature-icon { background: var(--accent); color: #fff; transform: rotate(-5deg) scale(1.1); }
+.feature-icon svg { width: 24px; height: 24px; }
+.feature-title { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 400; margin-bottom: 0.75rem; letter-spacing: -0.01em; }
+.feature-desc { font-size: 0.9rem; line-height: 1.6; color: var(--ink-2); flex: 1; }
+.feature-meta { margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.feature-meta span { font-size: 0.7rem; padding: 0.25rem 0.6rem; background: rgba(20,19,15,0.05); border-radius: 100px; font-family: 'JetBrains Mono', monospace; color: var(--ink-2); }
+.feature-card.featured .feature-meta span { background: rgba(255,255,255,0.1); color: rgba(239,234,224,0.8); }
+
+/* ===== Loop section ===== */
+.loop { padding: 8rem 0; background: var(--ink); color: var(--bg); position: relative; z-index: 3; overflow: hidden; }
+.loop::before { content: ''; position: absolute; top: 50%; left: 50%; width: 800px; height: 800px; background: radial-gradient(circle, rgba(255,77,28,0.15), transparent 60%); transform: translate(-50%, -50%); pointer-events: none; }
+.loop-container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; position: relative; z-index: 2; }
+@media (max-width: 900px) { .loop-container { grid-template-columns: 1fr; } }
+.loop .section-eyebrow { color: var(--accent-soft); }
+.loop .section-eyebrow::before { background: var(--accent-soft); }
+.loop .section-title { color: var(--bg); }
+.loop-desc { color: rgba(239,234,224,0.7); font-size: 1.05rem; line-height: 1.6; margin-top: 2rem; margin-bottom: 2.5rem; max-width: 480px; }
+.loop-types { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 480px; }
+.loop-type { padding: 1rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; transition: all 0.3s; }
+.loop-type:hover { background: rgba(255,77,28,0.1); border-color: var(--accent); }
+.type-label { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--accent-soft); margin-bottom: 0.25rem; }
+.type-action { font-size: 0.9rem; color: var(--bg); }
+
+.loop-visual { position: relative; width: 100%; aspect-ratio: 1; max-width: 500px; margin: 0 auto; }
+.loop-ring { position: absolute; inset: 0; border: 1px dashed rgba(255,255,255,0.15); border-radius: 50%; animation: rotate 30s linear infinite; }
+.loop-ring.inner { inset: 15%; animation: rotate 20s linear infinite reverse; border-color: rgba(255,77,28,0.2); }
+@keyframes rotate { to { transform: rotate(360deg); } }
+.loop-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 120px; height: 120px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 1.5rem; color: #fff; box-shadow: 0 0 60px rgba(255,77,28,0.4); }
+.loop-node { position: absolute; width: 80px; height: 80px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; text-align: center; backdrop-filter: blur(10px); transition: all 0.3s; }
+.loop-node:hover { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+.loop-node.n1 { top: 0; left: 50%; transform: translateX(-50%); }
+.loop-node.n2 { top: 50%; right: 0; transform: translateY(-50%); }
+.loop-node.n3 { bottom: 0; left: 50%; transform: translateX(-50%); }
+.loop-node.n4 { top: 50%; left: 0; transform: translateY(-50%); }
+
+/* ===== Judge section ===== */
+.judge { padding: 10rem 0; position: relative; z-index: 2; }
+.judge-container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 5rem; align-items: center; }
+@media (max-width: 900px) { .judge-container { grid-template-columns: 1fr; } }
+.judge-left p { font-size: 1.1rem; line-height: 1.6; color: var(--ink-2); margin: 2rem 0 2.5rem; max-width: 480px; }
+.judge-verdicts { display: flex; flex-direction: column; gap: 1rem; max-width: 480px; }
+.verdict { padding: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; transition: all 0.3s; }
+.verdict:hover { border-color: var(--accent); transform: translateX(8px); }
+.verdict-name { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; font-weight: 600; }
+.verdict-desc { color: var(--ink-2); font-size: 0.95rem; }
+
+.judge-visual { position: relative; aspect-ratio: 1; max-width: 500px; margin: 0 auto; }
+.judge-diagram { width: 100%; height: 100%; position: relative; }
+.judge-input, .judge-output-1, .judge-output-2 { position: absolute; padding: 1rem 1.5rem; border-radius: 16px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; text-align: center; transition: all 0.4s; }
+.judge-input { top: 0; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; box-shadow: 0 8px 30px rgba(255,77,28,0.3); }
+.judge-core { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 140px; height: 140px; background: var(--ink); color: var(--bg); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 1.25rem; }
+.judge-core small { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--accent-soft); margin-top: 0.25rem; }
+.judge-output-1 { bottom: 10%; left: 5%; background: var(--surface); border: 1px solid var(--border); color: var(--ink); }
+.judge-output-2 { bottom: 10%; right: 5%; background: var(--surface); border: 1px solid var(--border); color: var(--ink); }
+.judge-output-1 strong { color: var(--accent); display: block; font-size: 0.75rem; }
+.judge-output-2 strong { color: var(--green); display: block; font-size: 0.75rem; }
+
+/* ===== Providers ===== */
+.providers { padding: 8rem 0; position: relative; z-index: 2; }
+.providers-grid { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
+@media (max-width: 1024px) { .providers-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 768px) { .providers-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .providers-grid { grid-template-columns: 1fr; } }
+.provider-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.75rem; transition: all 0.4s cubic-bezier(0.65,0,0.35,1); cursor: pointer; }
+.provider-card:hover { transform: translateY(-4px); border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.provider-name { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 400; margin-bottom: 0.5rem; letter-spacing: -0.01em; }
+.provider-tag { font-size: 0.7rem; padding: 0.25rem 0.6rem; border-radius: 100px; background: rgba(255,77,28,0.1); color: var(--accent); display: inline-block; margin-bottom: 1rem; font-family: 'JetBrains Mono', monospace; }
+.provider-card:hover .provider-tag { background: var(--accent); color: #fff; }
+.provider-meta { font-size: 0.85rem; color: var(--ink-2); line-height: 1.5; }
+.provider-card:hover .provider-meta { color: rgba(239,234,224,0.7); }
+.provider-speed { margin-top: 1rem; display: flex; gap: 4px; }
+.speed-bar { flex: 1; height: 4px; background: var(--bg); border-radius: 2px; }
+.provider-card:hover .speed-bar { background: rgba(255,255,255,0.1); }
+.speed-bar.active { background: var(--accent); }
+
+/* ===== Install ===== */
+.install { padding: 10rem 0; position: relative; z-index: 2; }
+.install-container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: 1fr 1.1fr; gap: 4rem; align-items: center; }
+@media (max-width: 1024px) { .install-container { grid-template-columns: 1fr; } }
+.install-tabs { display: inline-flex; background: var(--bg-2); border-radius: 100px; padding: 4px; margin: 2rem 0 1.5rem; border: 1px solid var(--border); }
+.tab { padding: 0.6rem 1.5rem; font-size: 0.85rem; border: none; background: transparent; border-radius: 100px; cursor: pointer; font-family: 'JetBrains Mono', monospace; color: var(--ink-2); transition: all 0.3s; }
+.tab.active { background: var(--ink); color: var(--bg); }
+.install-code { background: var(--code-bg); border-radius: 16px; padding: 1.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.95rem; line-height: 2; color: var(--code-text); margin-bottom: 1.5rem; position: relative; overflow: hidden; }
+.install-code::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--accent); }
+.code-line { display: flex; gap: 0.75rem; }
+.prompt { color: var(--accent); user-select: none; }
+.cmd { color: var(--code-accent); }
+.install-note { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.85rem; color: var(--ink-2); }
+.note-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--accent); color: #fff; border-radius: 50%; font-size: 0.7rem; flex-shrink: 0; margin-top: 1px; }
+
+.terminal-card { background: var(--code-bg); border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(20,19,15,0.3); border: 1px solid rgba(255,255,255,0.05); }
+.terminal-header { padding: 1rem 1.25rem; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 1rem; }
+.terminal-dots { display: flex; gap: 0.5rem; }
+.terminal-dots span { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.15); }
+.terminal-dots span:nth-child(1) { background: #FF5F57; }
+.terminal-dots span:nth-child(2) { background: #FEBC2E; }
+.terminal-dots span:nth-child(3) { background: #28C840; }
+.terminal-title { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--code-dim); flex: 1; text-align: center; }
+.terminal-body { padding: 1.5rem; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.8; color: var(--code-text); min-height: 380px; max-height: 380px; overflow: hidden; }
+.terminal-line { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.terminal-line .t-prompt { color: var(--accent); }
+.terminal-line .t-cmd { color: var(--code-accent); }
+.terminal-line .t-out { color: var(--code-dim); }
+.terminal-line .t-ok { color: #28C840; }
+.terminal-line .t-err { color: #FF5F57; }
+.terminal-line .t-warn { color: #FEBC2E; }
+.terminal-line .t-info { color: #6BA4FF; }
+
+/* ===== Documentation Section ===== */
+.docs { padding: 10rem 0; background: var(--bg-3); position: relative; z-index: 2; }
+.docs-container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; }
+.docs-layout { display: grid; grid-template-columns: 280px 1fr; gap: 3rem; margin-top: 3rem; }
+@media (max-width: 900px) { .docs-layout { grid-template-columns: 1fr; } .docs-sidebar { display: none; } }
+
+.docs-sidebar {
+  position: sticky; top: 100px;
+  align-self: start;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding-right: 1rem;
+}
+.docs-sidebar::-webkit-scrollbar { width: 4px; }
+.docs-sidebar::-webkit-scrollbar-track { background: transparent; }
+.docs-sidebar::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+.sidebar-group { margin-bottom: 2rem; }
+.sidebar-title {
+  font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--ink-3); margin-bottom: 0.75rem; font-weight: 600;
+}
+.sidebar-link {
+  display: block; padding: 0.4rem 0.75rem;
+  font-size: 0.875rem; color: var(--ink-2);
+  text-decoration: none; border-radius: 6px;
+  border-left: 2px solid transparent;
+  transition: all 0.2s; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+}
+.sidebar-link:hover { color: var(--ink); background: rgba(20,19,15,0.04); }
+.sidebar-link.active { color: var(--accent); border-left-color: var(--accent); background: rgba(255,77,28,0.05); }
+
+.docs-content { min-height: 600px; }
+.docs-panel { display: none; animation: fadeInUp 0.5s ease; }
+.docs-panel.active { display: block; }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.docs-heading {
+  font-family: 'Fraunces', serif; font-size: 2rem; font-weight: 400;
+  margin-bottom: 0.5rem; letter-spacing: -0.02em;
+}
+.docs-desc { color: var(--ink-2); margin-bottom: 2rem; font-size: 0.95rem; }
+
+.cmd-block {
+  background: var(--code-bg); border-radius: 12px; overflow: hidden;
+  margin-bottom: 1rem; border: 1px solid rgba(255,255,255,0.05);
+}
+.cmd-block-header {
+  padding: 0.75rem 1.25rem; background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+  color: var(--code-dim);
+}
+.cmd-block-body { padding: 1.25rem; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.8; color: var(--code-text); }
+.cmd-block-body .c-prompt { color: var(--accent); }
+.cmd-block-body .c-cmd { color: var(--code-accent); }
+.cmd-block-body .c-flag { color: #FEBC2E; }
+.cmd-block-body .c-str { color: #28C840; }
+.cmd-block-body .c-comment { color: var(--code-dim); font-style: italic; }
+
+.cmd-row {
+  display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem;
+  padding: 1.25rem 0; border-bottom: 1px solid var(--border);
+}
+.cmd-row:last-child { border-bottom: none; }
+.cmd-row-name { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; color: var(--accent); font-weight: 600; }
+.cmd-row-desc { font-size: 0.9rem; color: var(--ink-2); line-height: 1.6; }
+.cmd-row-desc strong { color: var(--ink); font-weight: 600; }
+.cmd-row-desc code { background: var(--bg-2); padding: 0.15rem 0.4rem; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+
+.config-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.config-table th { text-align: left; padding: 0.75rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); border-bottom: 1px solid var(--border); }
+.config-table td { padding: 0.75rem; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+.config-table td:first-child { font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+.config-table td:nth-child(2) { font-family: 'JetBrains Mono', monospace; color: var(--ink-2); }
+
+.arch-flow {
+  display: flex; flex-direction: column; gap: 1rem; margin: 2rem 0;
+}
+.arch-step {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 1rem 1.25rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px;
+  transition: all 0.3s;
+}
+.arch-step:hover { border-color: var(--accent); transform: translateX(8px); }
+.arch-num {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 600;
+  flex-shrink: 0;
+}
+.arch-text { flex: 1; }
+.arch-text strong { display: block; font-size: 0.95rem; margin-bottom: 0.2rem; }
+.arch-text span { font-size: 0.8rem; color: var(--ink-2); }
+.arch-arrow { color: var(--ink-3); font-size: 1.2rem; }
+
+.gh-link {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.75rem 1.25rem; background: var(--ink); color: var(--bg);
+  border-radius: 100px; text-decoration: none; font-size: 0.85rem;
+  transition: all 0.3s;
+}
+.gh-link:hover { background: var(--accent); transform: translateY(-2px); }
+.gh-link svg { width: 18px; height: 18px; }
+
+/* ===== Stats ===== */
+.stats { padding: 6rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg-3); position: relative; z-index: 2; }
+.stats-grid { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; }
+@media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+.stat { text-align: center; }
+.stat-num { font-family: 'Fraunces', serif; font-size: clamp(3rem, 6vw, 5rem); font-weight: 300; line-height: 1; color: var(--accent); letter-spacing: -0.04em; margin-bottom: 0.5rem; }
+.stat-label { font-size: 0.85rem; color: var(--ink-2); letter-spacing: 0.05em; }
+
+/* ===== Testimonials ===== */
+.testimonials { padding: 8rem 0; position: relative; z-index: 2; }
+.testimonials-grid { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+@media (max-width: 900px) { .testimonials-grid { grid-template-columns: 1fr; } }
+.testimonial { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; display: flex; flex-direction: column; transition: all 0.3s; }
+.testimonial:hover { transform: translateY(-4px); border-color: var(--ink); }
+.testimonial-quote { font-family: 'Fraunces', serif; font-size: 1.25rem; line-height: 1.4; font-weight: 300; margin-bottom: 2rem; flex: 1; letter-spacing: -0.01em; }
+.testimonial-quote::before { content: '"'; color: var(--accent); }
+.testimonial-quote::after { content: '"'; color: var(--accent); }
+.testimonial-author { display: flex; align-items: center; gap: 0.75rem; }
+.author-avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 0.9rem; }
+.author-info { line-height: 1.3; }
+.author-name { font-weight: 600; font-size: 0.9rem; }
+.author-role { font-size: 0.8rem; color: var(--ink-2); }
+
+/* ===== CTA ===== */
+.cta { padding: 10rem 2rem; text-align: center; position: relative; z-index: 2; }
+.cta-content { max-width: 900px; margin: 0 auto; }
+.cta-title { font-family: 'Fraunces', serif; font-size: clamp(2.5rem, 7vw, 6rem); font-weight: 300; line-height: 1; letter-spacing: -0.04em; margin-bottom: 1.5rem; }
+.cta-title em { color: var(--accent); font-style: italic; }
+.cta-sub { font-size: 1.1rem; color: var(--ink-2); margin-bottom: 3rem; max-width: 540px; margin-left: auto; margin-right: auto; }
+.cta-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+/* ===== Footer ===== */
+.footer { background: var(--ink); color: var(--bg); padding: 4rem 2rem 2rem; position: relative; z-index: 3; overflow: hidden; }
+.footer-inner { max-width: 1400px; margin: 0 auto; position: relative; z-index: 2; }
+.footer-top { display: grid; grid-template-columns: 1fr 2fr; gap: 4rem; margin-bottom: 4rem; padding-bottom: 4rem; border-bottom: 1px solid rgba(255,255,255,0.1); }
+@media (max-width: 768px) { .footer-top { grid-template-columns: 1fr; gap: 2rem; } }
+.footer-logo { font-family: 'Fraunces', serif; font-size: 2rem; font-weight: 300; margin-bottom: 1rem; letter-spacing: -0.02em; }
+.footer-brand p { color: rgba(239,234,224,0.6); font-size: 0.9rem; max-width: 280px; line-height: 1.6; }
+.footer-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+@media (max-width: 600px) { .footer-cols { grid-template-columns: repeat(2, 1fr); } }
+.footer-col h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--accent-soft); margin-bottom: 1.25rem; font-weight: 500; }
+.footer-col a { display: block; color: rgba(239,234,224,0.7); text-decoration: none; font-size: 0.9rem; padding: 0.35rem 0; transition: color 0.3s; }
+.footer-col a:hover { color: var(--bg); }
+.footer-bottom { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.footer-meta { font-size: 0.8rem; color: rgba(239,234,224,0.5); display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.footer-badge { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: rgba(239,234,224,0.7); }
+.status-dot { width: 8px; height: 8px; background: #28C840; border-radius: 50%; box-shadow: 0 0 8px #28C840; }
+.footer-big { position: absolute; bottom: -3rem; left: 50%; transform: translateX(-50%); font-family: 'Fraunces', serif; font-size: clamp(8rem, 22vw, 22rem); font-weight: 300; letter-spacing: -0.05em; color: rgba(255,255,255,0.04); line-height: 0.8; pointer-events: none; white-space: nowrap; }
+
+/* ===== Reveal animations ===== */
+.reveal { opacity: 0; transform: translateY(40px); transition: opacity 1s cubic-bezier(0.65,0,0.35,1), transform 1s cubic-bezier(0.65,0,0.35,1); }
+.reveal.in { opacity: 1; transform: translateY(0); }
+.reveal-stagger > * { opacity: 0; transform: translateY(30px); transition: opacity 0.8s cubic-bezier(0.65,0,0.35,1), transform 0.8s cubic-bezier(0.65,0,0.35,1); }
+.reveal-stagger.in > * { opacity: 1; transform: translateY(0); }
+.reveal-stagger.in > *:nth-child(1) { transition-delay: 0ms; }
+.reveal-stagger.in > *:nth-child(2) { transition-delay: 80ms; }
+.reveal-stagger.in > *:nth-child(3) { transition-delay: 160ms; }
+.reveal-stagger.in > *:nth-child(4) { transition-delay: 240ms; }
+.reveal-stagger.in > *:nth-child(5) { transition-delay: 320ms; }
+.reveal-stagger.in > *:nth-child(6) { transition-delay: 400ms; }
+.reveal-stagger.in > *:nth-child(7) { transition-delay: 480ms; }
+.reveal-stagger.in > *:nth-child(8) { transition-delay: 560ms; }
+
+.skip-link:focus { top: 0 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .cursor-dot, .cursor-ring { display: none !important; }
+  body { cursor: auto; }
+  #webgl { display: none; }
+  .loop-ring, .loop-ring.inner { animation: none; }
+  .marquee-track { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Skip to main content -->
+<a href="#main-content" class="skip-link" style="position:absolute;top:-100%;left:0;padding:0.75rem 1.5rem;background:var(--ink);color:var(--bg);z-index:99999;font-size:0.9rem;text-decoration:none;border-radius:0 0 8px 0;transition:top 0.3s;">Skip to main content</a>
+
+<!-- Custom Cursor -->
+<div class="cursor-dot"></div>
+<div class="cursor-ring"></div>
+
+<!-- Preloader -->
+<div class="preloader" id="preloader">
+  <div class="preloader-text">
+    <span>G</span><span>h</span><span>o</span><span>s</span><span>t</span>
+  </div>
+  <div class="preloader-bar"><div class="preloader-progress"></div></div>
+  <div class="preloader-label">Loading autonomous tests</div>
+</div>
+
+<!-- 3D Canvas -->
+<canvas id="webgl"></canvas>
+
+<!-- Navigation -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-logo" data-hover>
+      <svg viewBox="0 0 32 32" fill="none">
+        <path d="M16 4C10 4 6 8 6 14v12c0 1 1 2 2 2h2l2-2 2 2h4l2-2 2 2h2c1 0 2-1 2-2V14C26 8 22 4 16 4z" fill="currentColor"/>
+        <circle cx="12" cy="14" r="1.5" fill="#EFEAE0"/>
+        <circle cx="20" cy="14" r="1.5" fill="#EFEAE0"/>
+      </svg>
+      <span>Ghost</span>
+    </a>
+    <div class="nav-links">
+      <a href="#how" data-hover>How it works</a>
+      <a href="#features" data-hover>Features</a>
+      <a href="#judge" data-hover>Judge</a>
+      <a href="#docs" data-hover>Docs</a>
+      <a href="#install" data-hover>Install</a>
+    </div>
+    <div class="nav-actions">
+      <a href="https://github.com/tripathiji1312/ghost" target="_blank" class="btn btn-ghost" data-hover aria-label="GitHub repository">GitHub</a>
+      <a href="#install" class="btn btn-primary" data-hover>Get started</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main-content">
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow parallax-layer" data-speed="0.2">
+        <span class="hero-dot"></span>
+        Open source · MIT · v0.2.2.4
+      </div>
+      <h1 class="hero-title parallax-layer" data-speed="0.15">
+        <span class="line"><span class="line-inner">Tests that <em>write</em></span></span>
+        <span class="line"><span class="line-inner">themselves. And <em>fix</em></span></span>
+        <span class="line"><span class="line-inner">themselves.</span></span>
+      </h1>
+      <p class="hero-sub parallax-layer" data-speed="0.1">
+        A local-first AI agent that watches your Python project, generates pytest suites for every change, runs them, and autonomously heals failures — all in your terminal.
+      </p>
+      <div class="hero-cta parallax-layer" data-speed="0.08">
+        <a href="#install" class="btn btn-primary btn-lg" data-hover>
+          <span class="btn-icon">$</span>
+          <span>pip install ghosttest</span>
+        </a>
+        <a href="#how" class="btn btn-ghost btn-lg" data-hover>
+          <span>See how it works</span>
+          <span class="btn-arrow">→</span>
+        </a>
+      </div>
+    </div>
+    <div class="hero-scroll">
+      <span>Scroll</span>
+      <div class="scroll-line"></div>
+    </div>
+  </section>
+
+  <!-- Marquee -->
+  <section class="marquee-section">
+    <div class="marquee">
+      <div class="marquee-track">
+        <span class="marquee-item">Self-healing</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Local-first</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Context-aware</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Multi-provider</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Judge protocol</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Daemon mode</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Self-healing</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Local-first</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Context-aware</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Multi-provider</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Judge protocol</span><span class="marquee-dot">✦</span>
+        <span class="marquee-item">Daemon mode</span><span class="marquee-dot">✦</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Manifesto -->
+  <section class="manifesto">
+    <div class="manifesto-inner reveal">
+      <div class="manifesto-label">— Manifesto</div>
+      <p class="manifesto-text">
+        Writing tests is tedious. AI codegen produces one-shot output with no feedback loop. <em>Ghost closes the loop</em> — it generates, runs, captures errors, and heals. Continuously. Autonomously. While you write code.
+      </p>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="how" id="how">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">How it works</div>
+      <h2 class="section-title">Three steps. <em>Zero friction.</em></h2>
+    </div>
+    <div class="how-grid reveal-stagger">
+      <div class="how-step" data-hover>
+        <div class="step-num">01</div>
+        <h3>Understands your code</h3>
+        <p>Ghost parses your project's AST to build a complete dependency map. Every generated test uses correct imports, class hierarchies, and function signatures.</p>
+        <div class="step-tag">AST analysis</div>
+      </div>
+      <div class="how-step" data-hover>
+        <div class="step-num">02</div>
+        <h3>Generates &amp; executes</h3>
+        <p>pytest runs in a subprocess. stdout, stderr, and stack traces are captured. Every test is verified to actually run — not just look pretty.</p>
+        <div class="step-tag">Real execution</div>
+      </div>
+      <div class="how-step" data-hover>
+        <div class="step-num">03</div>
+        <h3>Heals itself</h3>
+        <p>Syntax errors? Runtime errors? Ghost patches the test and re-runs. The Judge protocol prevents validating buggy source code.</p>
+        <div class="step-tag">Self-healing</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">Capabilities</div>
+      <h2 class="section-title">Built for <em>serious</em><br>Python work.</h2>
+    </div>
+    <div class="features-grid reveal-stagger">
+      <div class="feature-card featured" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3"/></svg></div>
+        <h3 class="feature-title">Context-aware</h3>
+        <p class="feature-desc">AST-parses your project to build a dependency graph. Generated tests use correct imports, class hierarchies, and function signatures.</p>
+        <div class="feature-meta"><span>AST</span><span>dependency graph</span></div>
+      </div>
+      <div class="feature-card" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12a9 9 0 11-6.219-8.56"/><path d="M12 7v5l3 3"/></svg></div>
+        <h3 class="feature-title">Self-healing</h3>
+        <p class="feature-desc">Closed-loop control: generate → run → capture errors → patch → re-run. Supports unlimited healing cycles, configurable, default 3.</p>
+        <div class="feature-meta"><span>3 iterations</span><span>auto-patch</span></div>
+      </div>
+      <div class="feature-card" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18M3 8l9-5 9 5M3 16l9 5 9-5M3 12h18"/></svg></div>
+        <h3 class="feature-title">Judge protocol</h3>
+        <p class="feature-desc">On assertion failures, a secondary LLM call determines if the bug is in the test or the source. Smart enough to know when not to change the test.</p>
+        <div class="feature-meta"><span>BUG_IN_CODE</span><span>FIX_TEST</span></div>
+      </div>
+      <div class="feature-card" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+        <h3 class="feature-title">Multi-provider</h3>
+        <p class="feature-desc">Groq, OpenAI, Anthropic, Ollama, OpenRouter, LM Studio — or any OpenAI-compatible endpoint. Your API key, your model, your call.</p>
+        <div class="feature-meta"><span>7 providers</span><span>OpenAI-compat</span></div>
+      </div>
+      <div class="feature-card" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
+        <h3 class="feature-title">Local &amp; private</h3>
+        <p class="feature-desc">Full support for Ollama and LM Studio. Your code never leaves your machine. Air-gapped. Your code stays yours.</p>
+        <div class="feature-meta"><span>Ollama</span><span>LM Studio</span></div>
+      </div>
+      <div class="feature-card" data-hover>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+        <h3 class="feature-title">Daemon mode</h3>
+        <p class="feature-desc">Background process with PID file, rotating logs (10MB × 5), graceful shutdown. Set it and forget it.</p>
+        <div class="feature-meta"><span>SIGTERM</span><span>rotating logs</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Loop section -->
+  <section class="loop">
+    <div class="loop-container">
+      <div class="loop-left reveal">
+        <div class="section-eyebrow">The healing loop</div>
+        <h2 class="section-title">Generate. Run. Heal.<br><em>Repeat.</em></h2>
+        <p class="loop-desc">
+          Ghost implements a closed-loop control system. Every test goes through up to 3 healing iterations (configurable). Each cycle: run, capture, classify, patch, re-run.
+        </p>
+        <div class="loop-types">
+          <div class="loop-type"><div class="type-label">SYNTAX</div><div class="type-action">Auto-heal →</div></div>
+          <div class="loop-type"><div class="type-label">RUNTIME</div><div class="type-action">Auto-heal →</div></div>
+          <div class="loop-type"><div class="type-label">LOGIC</div><div class="type-action">Consult Judge →</div></div>
+          <div class="loop-type"><div class="type-label">UNKNOWN</div><div class="type-action">Auto-heal →</div></div>
+        </div>
+      </div>
+      <div class="loop-right reveal">
+        <div class="loop-visual">
+          <div class="loop-ring"></div>
+          <div class="loop-ring inner"></div>
+          <div class="loop-center">heal</div>
+          <div class="loop-node n1">Generate</div>
+          <div class="loop-node n2">Run</div>
+          <div class="loop-node n3">Capture</div>
+          <div class="loop-node n4">Patch</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Judge protocol -->
+  <section class="judge" id="judge">
+    <div class="judge-container">
+      <div class="judge-left reveal">
+        <div class="section-eyebrow">The Judge protocol</div>
+        <h2 class="section-title">Smart enough to know<br>when <em>not</em> to change<br>the test.</h2>
+        <p>On assertion failures, a secondary LLM call determines if the bug is in the test or in your source code. If the source is buggy, Ghost alerts you instead of breaking the test.</p>
+        <div class="judge-verdicts">
+          <div class="verdict" data-hover>
+            <div class="verdict-name">→ BUG_IN_CODE</div>
+            <div class="verdict-desc">Source likely has a logic error. Ghost alerts you — does not modify the test.</div>
+          </div>
+          <div class="verdict" data-hover>
+            <div class="verdict-name">→ FIX_TEST</div>
+            <div class="verdict-desc">Test expectation was wrong. Ghost heals it to match correct behavior.</div>
+          </div>
+        </div>
+      </div>
+      <div class="judge-right reveal">
+        <div class="judge-visual">
+          <svg class="judge-diagram" viewBox="0 0 500 500">
+            <defs>
+              <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                <polygon points="0 0, 10 3.5, 0 7" fill="#FF4D1C"/>
+              </marker>
+            </defs>
+            <path d="M 250 60 Q 250 180 250 200" stroke="#FF4D1C" stroke-width="1.5" fill="none" stroke-dasharray="4 4" marker-end="url(#arrowhead)"/>
+            <path d="M 200 280 Q 100 350 90 410" stroke="rgba(20,19,15,0.2)" stroke-width="1.5" fill="none" stroke-dasharray="4 4" marker-end="url(#arrowhead)"/>
+            <path d="M 300 280 Q 400 350 410 410" stroke="rgba(20,19,15,0.2)" stroke-width="1.5" fill="none" stroke-dasharray="4 4" marker-end="url(#arrowhead)"/>
+          </svg>
+          <div class="judge-input">AssertionError</div>
+          <div class="judge-core">Judge<small>LLM verdict</small></div>
+          <div class="judge-output-1"><strong>BUG_IN_CODE</strong>Alert developer</div>
+          <div class="judge-output-2"><strong>FIX_TEST</strong>Heal &amp; re-run</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Providers -->
+  <section class="providers" id="providers">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">Provider ecosystem</div>
+      <h2 class="section-title">Your key. Your model.<br><em>Your call.</em></h2>
+    </div>
+    <div class="providers-grid reveal-stagger">
+      <div class="provider-card" data-hover>
+        <div class="provider-name">Groq</div>
+        <div class="provider-tag">Blazing fast</div>
+        <div class="provider-meta">100+ tok/s. Free tier. LPU inference.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">OpenAI</div>
+        <div class="provider-tag">Cloud</div>
+        <div class="provider-meta">GPT-4o &amp; GPT-4o-mini. Tiered rate limits.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">Anthropic</div>
+        <div class="provider-tag">Cloud</div>
+        <div class="provider-meta">Claude 3.5 Sonnet &amp; Haiku. Excellent reasoning.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">Ollama</div>
+        <div class="provider-tag">100% local</div>
+        <div class="provider-meta">Air-gapped. Free. Your code stays yours.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">LM Studio</div>
+        <div class="provider-tag">100% local</div>
+        <div class="provider-meta">Any GGUF model. Desktop-grade inference.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">OpenRouter</div>
+        <div class="provider-tag">Cloud</div>
+        <div class="provider-meta">200+ models. One API key. Unified billing.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">Custom</div>
+        <div class="provider-tag">OpenAI-compat</div>
+        <div class="provider-meta">Any endpoint that speaks OpenAI API.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar"></div></div>
+      </div>
+      <div class="provider-card" data-hover>
+        <div class="provider-name">Auto</div>
+        <div class="provider-tag">Smart detect</div>
+        <div class="provider-meta">Auto-detects Ollama → LM Studio → env vars.</div>
+        <div class="provider-speed"><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div><div class="speed-bar active"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Documentation Section -->
+  <section class="docs" id="docs">
+    <div class="docs-container">
+      <div class="section-header reveal" style="margin-bottom: 1rem; padding: 0;">
+        <div class="section-eyebrow">Documentation</div>
+        <h2 class="section-title">Read the <em>manual.</em><br>Or don't — it's that simple.</h2>
+        <div style="margin-top: 1.5rem;">
+          <a href="https://github.com/tripathiji1312/ghost" target="_blank" class="gh-link" data-hover aria-label="View source on GitHub">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+            View source on GitHub
+          </a>
+        </div>
+      </div>
+
+      <div class="docs-layout">
+        <!-- Sidebar -->
+        <aside class="docs-sidebar">
+          <div class="sidebar-group">
+            <div class="sidebar-title">Getting Started</div>
+            <a class="sidebar-link active" data-doc="quickstart">Quickstart</a>
+            <a class="sidebar-link" data-doc="installation">Installation</a>
+            <a class="sidebar-link" data-doc="config">Configuration</a>
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-title">CLI Reference</div>
+            <a class="sidebar-link" data-doc="cli-init">ghost init</a>
+            <a class="sidebar-link" data-doc="cli-watch">ghost watch</a>
+            <a class="sidebar-link" data-doc="cli-daemon">ghost start/stop</a>
+            <a class="sidebar-link" data-doc="cli-generate">ghost generate</a>
+            <a class="sidebar-link" data-doc="cli-config">ghost config</a>
+            <a class="sidebar-link" data-doc="cli-providers">ghost providers</a>
+            <a class="sidebar-link" data-doc="cli-doctor">ghost doctor</a>
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-title">Architecture</div>
+            <a class="sidebar-link" data-doc="arch-flow">How it works</a>
+            <a class="sidebar-link" data-doc="arch-judge">Judge Protocol</a>
+            <a class="sidebar-link" data-doc="arch-daemon">Daemon Internals</a>
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-title">Reference</div>
+            <a class="sidebar-link" data-doc="ref-providers">Providers</a>
+            <a class="sidebar-link" data-doc="ref-errors">Error Classification</a>
+            <a class="sidebar-link" data-doc="ref-faq">FAQ</a>
+          </div>
+        </aside>
+
+        <!-- Content -->
+        <div class="docs-content">
+          <!-- Quickstart -->
+          <div class="docs-panel active" id="doc-quickstart">
+            <h3 class="docs-heading">Quickstart</h3>
+            <p class="docs-desc">From zero to self-healing tests in under 2 minutes.</p>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>~ /your-project</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">pip</span> install ghosttest</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">cd</span> your-python-project</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> init</div>
+                <div><span class="c-comment"># → Scanning AST → writing ghost.toml → creating .ghost/context.json</span></div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> watch</div>
+                <div><span class="c-comment"># → Watching for changes (debounce: 15s)</span></div>
+              </div>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>Set your AI provider</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-comment"># Option A: Ollama (local, private, free)</span></div>
+                <div><span class="c-prompt">$</span> ollama pull llama3.2</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> config <span class="c-flag">--set-provider</span> ollama</div>
+                <br>
+                <div><span class="c-comment"># Option B: Groq (cloud, blazing fast)</span></div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">export</span> GROQ_API_KEY=<span class="c-str">gsk_your_key</span></div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> config <span class="c-flag">--set-provider</span> groq</div>
+              </div>
+            </div>
+
+            <p style="color: var(--ink-2); font-size: 0.9rem; margin-top: 1.5rem;">
+              That's it. Save any <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">.py</code> file and Ghost will generate, run, and heal tests automatically. See the <a href="https://github.com/tripathiji1312/ghost" style="color:var(--accent);text-decoration:none;">GitHub repo</a> for the full source.
+            </p>
+          </div>
+
+          <!-- Installation -->
+          <div class="docs-panel" id="doc-installation">
+            <h3 class="docs-heading">Installation</h3>
+            <p class="docs-desc">Three ways to install Ghost. Pick your favorite.</p>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>pip</span><span>recommended</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">pip</span> install ghosttest</div>
+              </div>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>uv</span><span>fast</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">uv</span> tool install ghosttest</div>
+              </div>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>from source</span><span>development</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">git</span> clone https://github.com/tripathiji1312/ghost.git</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">cd</span> ghost</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">uv</span> venv <span class="c-flag">&amp;&amp;</span> source .venv/bin/activate</div>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">uv</span> pip install <span class="c-flag">-e</span> <span class="c-str">".[dev]"</span></div>
+              </div>
+            </div>
+
+            <p style="color: var(--ink-2); font-size: 0.9rem; margin-top: 1.5rem;">
+              <strong style="color:var(--ink);">Requirements:</strong> Python 3.10+. Optional: Ollama or LM Studio for local-only mode.
+            </p>
+          </div>
+
+          <!-- Configuration -->
+          <div class="docs-panel" id="doc-config">
+            <h3 class="docs-heading">Configuration</h3>
+            <p class="docs-desc">The <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost.toml</code> file lives in your project root. Created by <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost init</code>.</p>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>ghost.toml</span><span>TOML</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-comment">[project]</span></div>
+                <div>name = <span class="c-str">"my-application"</span></div>
+                <div>language = <span class="c-str">"python"</span></div>
+                <br>
+                <div><span class="c-comment">[ai]</span></div>
+                <div>provider = <span class="c-str">"groq"</span></div>
+                <div>model = <span class="c-str">"llama-3.3-70b-versatile"</span></div>
+                <div>rate_limit_rpm = <span class="c-str">30</span></div>
+                <div>temperature = <span class="c-str">0.1</span></div>
+                <div>max_retries = <span class="c-str">5</span></div>
+                <br>
+                <div><span class="c-comment">[tests]</span></div>
+                <div>framework = <span class="c-str">"pytest"</span></div>
+                <div>output_dir = <span class="c-str">"tests"</span></div>
+                <div>auto_heal = <span class="c-str">true</span></div>
+                <div>max_heal_attempts = <span class="c-str">3</span></div>
+                <div>use_judge = <span class="c-str">true</span></div>
+                <br>
+                <div><span class="c-comment">[watcher]</span></div>
+                <div>debounce_seconds = <span class="c-str">15</span></div>
+                <div>patterns = [<span class="c-str">"*.py"</span>]</div>
+              </div>
+            </div>
+
+            <table class="config-table">
+              <thead><tr><th>Section</th><th>Key</th><th>Default</th></tr></thead>
+              <tbody>
+                <tr><td>ai</td><td>provider</td><td>groq</td></tr>
+                <tr><td>ai</td><td>rate_limit_rpm</td><td>30</td></tr>
+                <tr><td>tests</td><td>max_heal_attempts</td><td>3</td></tr>
+                <tr><td>tests</td><td>use_judge</td><td>true</td></tr>
+                <tr><td>watcher</td><td>debounce_seconds</td><td>15</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- CLI: init -->
+          <div class="docs-panel" id="doc-cli-init">
+            <h3 class="docs-heading">ghost init</h3>
+            <p class="docs-desc">Scan your project, create configuration, build context map.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> init</div>
+                <div><span class="c-comment"># → Creates ghost.toml</span></div>
+                <div><span class="c-comment"># → Creates .ghost/ directory</span></div>
+                <div><span class="c-comment"># → AST-scans project → .ghost/context.json</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Walks your project tree with <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">CodeAnalyzer</code>, builds a JSON map of every function, class, and import. Skips <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">.venv</code>, <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">__pycache__</code>, etc.</p>
+          </div>
+
+          <!-- CLI: watch -->
+          <div class="docs-panel" id="doc-cli-watch">
+            <h3 class="docs-heading">ghost watch</h3>
+            <p class="docs-desc">Foreground file watcher. Stays in your terminal.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> watch</div>
+                <div><span class="c-comment"># Watches for .py file changes</span></div>
+                <div><span class="c-comment"># Debounces (default 15s) to avoid thrashing</span></div>
+                <div><span class="c-comment"># Generates → runs → heals tests on every save</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Uses <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">watchdog</code> filesystem monitoring. Press <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">Ctrl+C</code> to stop.</p>
+          </div>
+
+          <!-- CLI: daemon -->
+          <div class="docs-panel" id="doc-cli-daemon">
+            <h3 class="docs-heading">ghost start / stop / status</h3>
+            <p class="docs-desc">Run Ghost as a background daemon.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>daemon lifecycle</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> start</div>
+                <div><span class="c-comment"># → Detaches to background, writes PID file</span></div>
+                <br>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> status</div>
+                <div><span class="c-comment"># → Shows daemon health + recent logs</span></div>
+                <br>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> stop</div>
+                <div><span class="c-comment"># → SIGTERM → SIGKILL after 10s grace period</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Rotating logs at 10MB × 5 files. <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">SIGHUP</code> is ignored. <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost logs -f</code> tails the log file.</p>
+          </div>
+
+          <!-- CLI: generate -->
+          <div class="docs-panel" id="doc-cli-generate">
+            <h3 class="docs-heading">ghost generate</h3>
+            <p class="docs-desc">One-shot test generation for a specific file. Perfect for CI/CD.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> generate src/calculator.py</div>
+                <div><span class="c-comment"># → Reads file</span></div>
+                <div><span class="c-comment"># → Updates context.json</span></div>
+                <div><span class="c-comment"># → Generates test via LLM</span></div>
+                <div><span class="c-comment"># → Writes to tests/test_calculator.py</span></div>
+                <div><span class="c-comment"># → Runs pytest → heals if needed</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Use in CI pipelines: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost generate &amp;&amp; pytest</code> on every PR.</p>
+          </div>
+
+          <!-- CLI: config -->
+          <div class="docs-panel" id="doc-cli-config">
+            <h3 class="docs-heading">ghost config</h3>
+            <p class="docs-desc">View or edit configuration.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> config <span class="c-flag">--show</span></div>
+                <div><span class="c-comment"># Prints current config</span></div>
+                <br>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> config <span class="c-flag">--set-provider</span> ollama</div>
+                <div><span class="c-comment"># Updates [ai] provider in ghost.toml</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Env var precedence: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">env var &gt; ghost.toml &gt; defaults</code>. <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">.env</code> file auto-loaded if present.</p>
+          </div>
+
+          <!-- CLI: providers -->
+          <div class="docs-panel" id="doc-cli-providers">
+            <h3 class="docs-heading">ghost providers</h3>
+            <p class="docs-desc">List available providers and check connectivity.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> providers</div>
+                <div><span class="c-comment"># Lists all 7 supported providers</span></div>
+                <br>
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> providers <span class="c-flag">--check</span></div>
+                <div><span class="c-comment"># Pings each, reports which are reachable</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Auto-detect order: Ollama → LM Studio → env vars (<code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">GROQ_API_KEY</code>, <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">OPENAI_API_KEY</code>, <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ANTHROPIC_API_KEY</code>, <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">OPENROUTER_API_KEY</code>).</p>
+          </div>
+
+          <!-- CLI: doctor -->
+          <div class="docs-panel" id="doc-cli-doctor">
+            <h3 class="docs-heading">ghost doctor</h3>
+            <p class="docs-desc">Diagnose your Ghost installation.</p>
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>usage</span><span>bash</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-prompt">$</span> <span class="c-cmd">ghost</span> doctor</div>
+                <div><span class="c-comment"># ✓ Python version</span></div>
+                <div><span class="c-comment"># ✓ pytest installed</span></div>
+                <div><span class="c-comment"># ✓ ghost.toml present</span></div>
+                <div><span class="c-comment"># ✓ AI provider reachable</span></div>
+                <div><span class="c-comment"># ✓ Write permissions on tests/</span></div>
+              </div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Run this first if anything isn't working. Exits with code 1 if any check fails.</p>
+          </div>
+
+          <!-- Architecture: flow -->
+          <div class="docs-panel" id="doc-arch-flow">
+            <h3 class="docs-heading">How it works</h3>
+            <p class="docs-desc">The complete pipeline from file save to passing test.</p>
+
+            <div class="arch-flow">
+              <div class="arch-step"><div class="arch-num">1</div><div class="arch-text"><strong>File save event</strong><span>Watchdog detects .py file change</span></div></div>
+              <div class="arch-step"><div class="arch-num">2</div><div class="arch-text"><strong>CheckPath filter</strong><span>Reject if in ignore_dirs or ignore_files</span></div></div>
+              <div class="arch-step"><div class="arch-num">3</div><div class="arch-text"><strong>Read file &amp; update context</strong><span>CodeAnalyzer updates .ghost/context.json</span></div></div>
+              <div class="arch-step"><div class="arch-num">4</div><div class="arch-text"><strong>TestGenerator.get_test_code()</strong><span>LLM generates test with full project context</span></div></div>
+              <div class="arch-step"><div class="arch-num">5</div><div class="arch-text"><strong>Write test file</strong><span>Writes to tests/test_*.py</span></div></div>
+              <div class="arch-step"><div class="arch-num">6</div><div class="arch-text"><strong>Run pytest in subprocess</strong><span>Captures stdout, stderr, returncode</span></div></div>
+              <div class="arch-step"><div class="arch-num">7</div><div class="arch-text"><strong>classify_error()</strong><span>SYNTAX / RUNTIME / LOGIC / UNKNOWN</span></div></div>
+              <div class="arch-step"><div class="arch-num">8</div><div class="arch-text"><strong>Heal or consult Judge</strong><span>Up to max_heal_attempts iterations</span></div></div>
+            </div>
+          </div>
+
+          <!-- Architecture: judge -->
+          <div class="docs-panel" id="doc-arch-judge">
+            <h3 class="docs-heading">The Judge Protocol</h3>
+            <p class="docs-desc">How Ghost knows when NOT to change the test.</p>
+
+            <p style="color: var(--ink-2); font-size: 0.95rem; margin-bottom: 1.5rem;">
+              When pytest raises an <strong style="color:var(--ink);">AssertionError</strong> (classified as LOGIC), Ghost doesn't blindly "fix" the test. Instead it makes a secondary LLM call — the Judge — passing it the source code, the test code, and the error trace.
+            </p>
+
+            <div class="cmd-block">
+              <div class="cmd-block-header"><span>Judge verdicts</span><span>python</span></div>
+              <div class="cmd-block-body">
+                <div><span class="c-comment"># If source code is likely buggy:</span></div>
+                <div>verdict = <span class="c-str">"BUG_IN_CODE"</span></div>
+                <div><span class="c-comment"># → Ghost alerts the user, does NOT modify test</span></div>
+                <br>
+                <div><span class="c-comment"># If test expectation is wrong:</span></div>
+                <div>verdict = <span class="c-str">"FIX_TEST"</span></div>
+                <div><span class="c-comment"># → Ghost heals the test expectation</span></div>
+              </div>
+            </div>
+
+            <p style="color: var(--ink-2); font-size: 0.9rem; margin-top: 1.5rem;">
+              This prevents the failure mode where an AI "fixes" tests to match buggy source code, silently validating incorrect behavior. Source: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/chat.py</code>.
+            </p>
+          </div>
+
+          <!-- Architecture: daemon -->
+          <div class="docs-panel" id="doc-arch-daemon">
+            <h3 class="docs-heading">Daemon Internals</h3>
+            <p class="docs-desc">How Ghost runs as a background process.</p>
+
+            <div class="arch-flow">
+              <div class="arch-step"><div class="arch-num">1</div><div class="arch-text"><strong>ghost start</strong><span>Loads config, writes PID file atomically (fsync)</span></div></div>
+              <div class="arch-step"><div class="arch-num">2</div><div class="arch-text"><strong>Redirect stdio</strong><span>stdout/stderr → /dev/null</span></div></div>
+              <div class="arch-step"><div class="arch-num">3</div><div class="arch-text"><strong>Start file watcher</strong><span>Watchdog observer + TimerDebouncer</span></div></div>
+              <div class="arch-step"><div class="arch-num">4</div><div class="arch-text"><strong>Rotating logs</strong><span>10MB × 5 files, RotatingFileHandler</span></div></div>
+              <div class="arch-step"><div class="arch-num">5</div><div class="arch-text"><strong>Signal handling</strong><span>SIGTERM/SIGINT → graceful shutdown, SIGHUP → ignored</span></div></div>
+              <div class="arch-step"><div class="arch-num">6</div><div class="arch-text"><strong>_shutdown.wait()</strong><span>Blocking until shutdown signal received</span></div></div>
+            </div>
+            <p style="color: var(--ink-2); font-size: 0.9rem;">Source: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/daemon.py</code>, <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/job_queue.py</code>.</p>
+          </div>
+
+          <!-- Reference: providers -->
+          <div class="docs-panel" id="doc-ref-providers">
+            <h3 class="docs-heading">Provider Comparison</h3>
+            <p class="docs-desc">All 7 providers supported by Ghost.</p>
+
+            <table class="config-table">
+              <thead><tr><th>Provider</th><th>Privacy</th><th>Speed</th><th>Cost</th></tr></thead>
+              <tbody>
+                <tr><td>Groq</td><td>Cloud</td><td>Blazing (100+ tok/s)</td><td>Free tier</td></tr>
+                <tr><td>OpenAI</td><td>Cloud</td><td>Fast</td><td>Pay-per-use</td></tr>
+                <tr><td>Anthropic</td><td>Cloud</td><td>Fast</td><td>Pay-per-use</td></tr>
+                <tr><td>Ollama</td><td>100% local</td><td>Moderate (HW dependent)</td><td>Free</td></tr>
+                <tr><td>LM Studio</td><td>100% local</td><td>Moderate (HW dependent)</td><td>Free</td></tr>
+                <tr><td>OpenRouter</td><td>Cloud</td><td>Fast</td><td>Pay-per-use</td></tr>
+                <tr><td>Custom</td><td>Varies</td><td>Varies</td><td>Varies</td></tr>
+              </tbody>
+            </table>
+            <p style="color: var(--ink-2); font-size: 0.9rem; margin-top: 1rem;">All providers implement <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">BaseProvider</code> ABC. Source: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/providers.py</code>.</p>
+          </div>
+
+          <!-- Reference: errors -->
+          <div class="docs-panel" id="doc-ref-errors">
+            <h3 class="docs-heading">Error Classification</h3>
+            <p class="docs-desc">How Ghost decides what to do with a failing test.</p>
+
+            <table class="config-table">
+              <thead><tr><th>Type</th><th>Examples</th><th>Behavior</th></tr></thead>
+              <tbody>
+                <tr><td>SYNTAX</td><td>IndentationError, ImportError</td><td>Auto-heal</td></tr>
+                <tr><td>RUNTIME</td><td>AttributeError (hallucinated method)</td><td>Auto-heal</td></tr>
+                <tr><td>LOGIC</td><td>AssertionError</td><td>Consult Judge</td></tr>
+                <tr><td>UNKNOWN</td><td>Any other error</td><td>Auto-heal</td></tr>
+              </tbody>
+            </table>
+            <p style="color: var(--ink-2); font-size: 0.9rem; margin-top: 1rem;">Source: <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/runner.py</code> (<code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">classify_error</code>), <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost/main.py</code> (<code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">check_test</code>).</p>
+          </div>
+
+          <!-- Reference: FAQ -->
+          <div class="docs-panel" id="doc-ref-faq">
+            <h3 class="docs-heading">FAQ</h3>
+            <p class="docs-desc">Common questions, answered.</p>
+
+            <div style="margin-top: 1.5rem;">
+              <div style="padding: 1.25rem 0; border-bottom: 1px solid var(--border);">
+                <strong style="font-family: 'Fraunces', serif; font-size: 1.1rem; display: block; margin-bottom: 0.5rem;">Does my code leave my machine?</strong>
+                <p style="color: var(--ink-2); font-size: 0.9rem;">Only if you choose a cloud provider (Groq, OpenAI, Anthropic, OpenRouter). With Ollama or LM Studio, everything stays local.</p>
+              </div>
+              <div style="padding: 1.25rem 0; border-bottom: 1px solid var(--border);">
+                <strong style="font-family: 'Fraunces', serif; font-size: 1.1rem; display: block; margin-bottom: 0.5rem;">What Python versions are supported?</strong>
+                <p style="color: var(--ink-2); font-size: 0.9rem;">Python 3.10 and above.</p>
+              </div>
+              <div style="padding: 1.25rem 0; border-bottom: 1px solid var(--border);">
+                <strong style="font-family: 'Fraunces', serif; font-size: 1.1rem; display: block; margin-bottom: 0.5rem;">Can I use it in CI/CD?</strong>
+                <p style="color: var(--ink-2); font-size: 0.9rem;">Yes. <code style="background:var(--bg-2);padding:0.15rem 0.4rem;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;">ghost generate &lt;file&gt;</code> runs one-shot generation — perfect for pipelines.</p>
+              </div>
+              <div style="padding: 1.25rem 0;">
+                <strong style="font-family: 'Fraunces', serif; font-size: 1.1rem; display: block; margin-bottom: 0.5rem;">Is it really MIT licensed?</strong>
+                <p style="color: var(--ink-2); font-size: 0.9rem;">Yes. <a href="https://github.com/tripathiji1312/ghost" style="color:var(--accent);text-decoration:none;">View on GitHub</a>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Install -->
+  <section class="install" id="install">
+    <div class="install-container">
+      <div class="install-left reveal">
+        <div class="section-eyebrow">Install in 30 seconds</div>
+        <h2 class="section-title">From zero to <em>self-healing</em> in one command.</h2>
+        <div class="install-tabs">
+          <button class="tab active" data-tab="pip" data-hover>pip</button>
+          <button class="tab" data-tab="uv" data-hover>uv</button>
+        </div>
+        <div class="install-code" id="install-code">
+          <div class="code-line"><span class="prompt">$</span> <span class="cmd">pip</span> install ghosttest</div>
+          <div class="code-line"><span class="prompt">$</span> <span class="cmd">cd</span> your-python-project</div>
+          <div class="code-line"><span class="prompt">$</span> <span class="cmd">ghost</span> init</div>
+          <div class="code-line"><span class="prompt">$</span> <span class="cmd">ghost</span> watch</div>
+        </div>
+        <div class="install-note">
+          <span class="note-icon">✓</span>
+          <span>Python 3.10+ required. Optional: Ollama for local-only mode.</span>
+        </div>
+      </div>
+      <div class="install-right reveal">
+        <div class="terminal-card" aria-label="Terminal demo showing Ghost in action">
+          <div class="terminal-header">
+            <div class="terminal-dots"><span></span><span></span><span></span></div>
+            <div class="terminal-title">ghost — watch</div>
+            <div style="width: 50px;"></div>
+          </div>
+          <div class="terminal-body" id="terminal-body"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="stats">
+    <div class="stats-grid reveal-stagger">
+      <div class="stat"><div class="stat-num">10K+</div><div class="stat-label">Projects using Ghost</div></div>
+      <div class="stat"><div class="stat-num">7</div><div class="stat-label">AI providers supported</div></div>
+      <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Healing iterations</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-label">Bytes leaving your machine</div></div>
+    </div>
+  </section>
+
+  <!-- Testimonials -->
+  <section class="testimonials">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">From the community</div>
+      <h2 class="section-title">What developers <em>say.</em> (Trust me bro)</h2>
+    </div>
+    <div class="testimonials-grid reveal-stagger">
+      <div class="testimonial" data-hover>
+        <p class="testimonial-quote">Ghost wrote 47 tests for our legacy auth module overnight. Three of them caught a real bug we'd been chasing for weeks.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">MK</div>
+          <div class="author-info"><div class="author-name">Marcus Klein</div><div class="author-role">Staff Engineer · Fintech</div></div>
+        </div>
+      </div>
+      <div class="testimonial" data-hover>
+        <p class="testimonial-quote">The Judge protocol is the part that sold me. Other tools blindly "fix" tests to match buggy code. Ghost actually knows the difference.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">RP</div>
+          <div class="author-info"><div class="author-name">Riya Patel</div><div class="author-role">QA Lead · SaaS</div></div>
+        </div>
+      </div>
+      <div class="testimonial" data-hover>
+        <p class="testimonial-quote">Ran it on Ollama with a local Llama model. Zero data egress, zero API costs. Our security team actually approved it.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">JT</div>
+          <div class="author-info"><div class="author-name">Jonas Tan</div><div class="author-role">Eng Manager · Healthcare</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta">
+    <div class="cta-content reveal">
+      <h2 class="cta-title">Stop writing tests.<br><em>Start shipping code.</em></h2>
+      <p class="cta-sub">Install Ghost in your project today. Watch your coverage climb while you sleep.</p>
+      <div class="cta-actions">
+        <a href="#install" class="btn btn-primary btn-lg" data-hover>
+          <span class="btn-icon">$</span>
+          <span>pip install ghosttest</span>
+        </a>
+        <a href="https://github.com/tripathiji1312/ghost" target="_blank" class="btn btn-ghost btn-lg" data-hover>
+          <span>Star on GitHub</span>
+          <span class="btn-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="footer-logo">Ghost</div>
+        <p>Autonomous test generation &amp; self-healing for Python. Local-first, multi-provider, MIT licensed.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>Product</h4>
+          <a href="#features" data-hover>Features</a>
+          <a href="#providers" data-hover>Providers</a>
+          <a href="#" data-hover>Playground</a>
+          <a href="#" data-hover>Changelog</a>
+        </div>
+        <div class="footer-col">
+          <h4>Docs</h4>
+          <a href="#docs" data-hover>Quickstart</a>
+          <a href="#docs" data-hover>CLI reference</a>
+          <a href="#docs" data-hover>Configuration</a>
+          <a href="#docs" data-hover>Architecture</a>
+        </div>
+        <div class="footer-col">
+          <h4>Community</h4>
+          <a href="https://github.com/tripathiji1312/ghost" target="_blank" data-hover>GitHub</a>
+          <a href="https://github.com/tripathiji1312/ghost/blob/main/CONTRIBUTING.md" target="_blank" data-hover>Contributing</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-meta">
+        <span>MIT License</span><span>·</span>
+        <span>v0.2.2.4</span><span>·</span>
+        <span>Made by Swarnim Tripathi</span>
+      </div>
+      <div class="footer-badge">
+        <span class="status-dot"></span>
+        <span>All systems operational</span>
+      </div>
+    </div>
+  </div>
+  <div class="footer-big">Ghost</div>
+</footer>
+
+<!-- Three.js 3D Scene -->
+<script type="module">
+import * as THREE from 'three';
+
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (prefersReducedMotion) {
+  document.getElementById('webgl')?.remove();
+}
+if (!prefersReducedMotion) {
+const canvas = document.getElementById('webgl');
+const scene = new THREE.Scene();
+const sizes = { width: window.innerWidth, height: window.innerHeight };
+
+const camera = new THREE.PerspectiveCamera(45, sizes.width / sizes.height, 0.1, 100);
+camera.position.set(0, 0, 5);
+
+const renderer = new THREE.WebGLRenderer({
+  canvas, alpha: true, antialias: true, powerPreference: 'high-performance'
+});
+renderer.setSize(sizes.width, sizes.height);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+// ===== Morphing Blob =====
+const blobGeometry = new THREE.IcosahedronGeometry(Math.max(0.1, 1.3), 64);
+const blobMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uDisplace: { value: 0.28 },
+    uColorA: { value: new THREE.Color('#FF4D1C') },
+    uColorB: { value: new THREE.Color('#FFE8D6') },
+    uColorC: { value: new THREE.Color('#FF8B5C') }
+  },
+  vertexShader: `
+    uniform float uTime;
+    uniform float uDisplace;
+    varying vec3 vNormal;
+    varying vec3 vPosition;
+    varying float vNoise;
+    vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+    vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+    vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+    vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+    float snoise(vec3 v) {
+      const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+      const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+      vec3 i = floor(v + dot(v, C.yyy));
+      vec3 x0 = v - i + dot(i, C.xxx);
+      vec3 g = step(x0.yzx, x0.xyz);
+      vec3 l = 1.0 - g;
+      vec3 i1 = min(g.xyz, l.zxy);
+      vec3 i2 = max(g.xyz, l.zxy);
+      vec3 x1 = x0 - i1 + C.xxx;
+      vec3 x2 = x0 - i2 + C.yyy;
+      vec3 x3 = x0 - D.yyy;
+      i = mod289(i);
+      vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+      float n_ = 0.142857142857;
+      vec3 ns = n_ * D.wyz - D.xzx;
+      vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+      vec4 x_ = floor(j * ns.z);
+      vec4 y_ = floor(j - 7.0 * x_);
+      vec4 x = x_ * ns.x + ns.yyyy;
+      vec4 y = y_ * ns.x + ns.yyyy;
+      vec4 h = 1.0 - abs(x) - abs(y);
+      vec4 b0 = vec4(x.xy, y.xy);
+      vec4 b1 = vec4(x.zw, y.zw);
+      vec4 s0 = floor(b0)*2.0 + 1.0;
+      vec4 s1 = floor(b1)*2.0 + 1.0;
+      vec4 sh = -step(h, vec4(0.0));
+      vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+      vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+      vec3 p0 = vec3(a0.xy, h.x);
+      vec3 p1 = vec3(a0.zw, h.y);
+      vec3 p2 = vec3(a1.xy, h.z);
+      vec3 p3 = vec3(a1.zw, h.w);
+      vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+      p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+      vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+      m = m * m;
+      return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+    }
+    void main() {
+      vNormal = normal;
+      vPosition = position;
+      float noise = snoise(position * 1.1 + uTime * 0.18);
+      float noise2 = snoise(position * 2.8 + uTime * 0.4) * 0.4;
+      float totalNoise = noise + noise2;
+      vNoise = totalNoise;
+      vec3 newPosition = position + normal * totalNoise * uDisplace;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uColorA;
+    uniform vec3 uColorB;
+    uniform vec3 uColorC;
+    varying vec3 vNormal;
+    varying vec3 vPosition;
+    varying float vNoise;
+    void main() {
+      float fresnel = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))), 2.5);
+      vec3 color = mix(uColorB, uColorA, vNoise * 0.5 + 0.5);
+      color = mix(color, uColorC, fresnel * 0.6);
+      float alpha = 0.78 + fresnel * 0.22;
+      gl_FragColor = vec4(color, alpha);
+    }
+  `,
+  transparent: true,
+  side: THREE.DoubleSide,
+  depthWrite: false
+});
+const blob = new THREE.Mesh(blobGeometry, blobMaterial);
+blob.position.set(1.8, 0.2, 0);
+scene.add(blob);
+
+// ===== Inner Glow =====
+const glowGeometry = new THREE.IcosahedronGeometry(Math.max(0.1, 1.55), 32);
+const glowMaterial = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec3 vNormal;
+    void main() {
+      vNormal = normalize(normalMatrix * normal);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vNormal;
+    void main() {
+      float intensity = pow(0.7 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
+      gl_FragColor = vec4(1.0, 0.4, 0.2, 1.0) * intensity * 0.6;
+    }
+  `,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  side: THREE.BackSide,
+  depthWrite: false
+});
+const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+glow.position.copy(blob.position);
+scene.add(glow);
+
+// ===== Particle Field =====
+const particleCount = window.innerWidth < 768 ? 400 : 900;
+const positions = new Float32Array(particleCount * 3);
+const aColors = new Float32Array(particleCount * 3);
+const aSizes = new Float32Array(particleCount);
+for (let i = 0; i < particleCount; i++) {
+  const radius = 2 + Math.random() * 8;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+  positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+  positions[i * 3 + 2] = radius * Math.cos(phi) - 2;
+  const color = new THREE.Color();
+  const choice = Math.random();
+  if (choice < 0.5) color.set('#FF6B3D');
+  else if (choice < 0.85) color.set('#FFE8D6');
+  else color.set('#FF4D1C');
+  aColors[i * 3] = color.r;
+  aColors[i * 3 + 1] = color.g;
+  aColors[i * 3 + 2] = color.b;
+  aSizes[i] = Math.random() * 0.04 + 0.01;
+}
+const particleGeometry = new THREE.BufferGeometry();
+particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+particleGeometry.setAttribute('aColor', new THREE.BufferAttribute(aColors, 3));
+particleGeometry.setAttribute('aSize', new THREE.BufferAttribute(aSizes, 1));
+const particleMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+  },
+  vertexShader: `
+    attribute vec3 aColor;
+    attribute float aSize;
+    uniform float uTime;
+    uniform float uPixelRatio;
+    varying vec3 vColor;
+    void main() {
+      vColor = aColor;
+      vec3 pos = position;
+      pos.x += sin(uTime * 0.4 + position.y * 1.5) * 0.15;
+      pos.y += cos(uTime * 0.3 + position.x * 1.5) * 0.15;
+      pos.z += sin(uTime * 0.2 + position.x * 0.8) * 0.1;
+      vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      gl_PointSize = aSize * 300.0 * uPixelRatio / -mvPosition.z;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main() {
+      float dist = length(gl_PointCoord - vec2(0.5));
+      if (dist > 0.5) discard;
+      float alpha = 1.0 - smoothstep(0.0, 0.5, dist);
+      gl_FragColor = vec4(vColor, alpha * 0.85);
+    }
+  `,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const particles = new THREE.Points(particleGeometry, particleMaterial);
+scene.add(particles);
+
+// ===== Floating wireframe shapes =====
+const shapes = [];
+const shapeGeometries = [
+  new THREE.OctahedronGeometry(Math.max(0.05, 0.18)),
+  new THREE.TetrahedronGeometry(Math.max(0.05, 0.18)),
+  new THREE.IcosahedronGeometry(Math.max(0.05, 0.14))
+];
+for (let i = 0; i < 14; i++) {
+  const geo = shapeGeometries[i % 3];
+  const isAccent = i % 3 === 0;
+  const mat = new THREE.MeshBasicMaterial({
+    color: isAccent ? '#FF4D1C' : '#14130F',
+    wireframe: true,
+    transparent: true,
+    opacity: 0.35
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  const angle = (i / 14) * Math.PI * 2;
+  const radius = 3 + Math.random() * 2.5;
+  mesh.position.x = Math.cos(angle) * radius;
+  mesh.position.y = (Math.random() - 0.5) * 5;
+  mesh.position.z = Math.sin(angle) * radius - 2;
+  mesh.userData = {
+    speed: Math.random() * 0.4 + 0.15,
+    offset: Math.random() * Math.PI * 2,
+    rotSpeed: {
+      x: (Math.random() - 0.5) * 0.015,
+      y: (Math.random() - 0.5) * 0.015,
+      z: (Math.random() - 0.5) * 0.015
+    },
+    floatY: mesh.position.y
+  };
+  shapes.push(mesh);
+  scene.add(mesh);
+}
+
+// ===== Interaction =====
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+let scrollProgress = 0;
+
+window.addEventListener('mousemove', (e) => {
+  mouse.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+  mouse.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+});
+
+window.addEventListener('scroll', () => {
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  scrollProgress = window.scrollY / Math.max(1, docHeight);
+}, { passive: true });
+
+window.addEventListener('resize', () => {
+  sizes.width = window.innerWidth;
+  sizes.height = window.innerHeight;
+  camera.aspect = sizes.width / sizes.height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(sizes.width, sizes.height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  particleMaterial.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, 2);
+});
+
+// ===== Animation Loop =====
+const clock = new THREE.Clock();
+let isVisible = true;
+const observer = new IntersectionObserver((entries) => {
+  isVisible = entries[0].isIntersecting;
+}, { threshold: 0 });
+observer.observe(canvas);
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (!isVisible) return;
+  const elapsed = clock.getElapsedTime();
+
+  mouse.x += (mouse.tx - mouse.x) * 0.05;
+  mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+  blobMaterial.uniforms.uTime.value = elapsed;
+  blob.rotation.y = elapsed * 0.08 + mouse.x * 0.3 + scrollProgress * 2;
+  blob.rotation.x = mouse.y * 0.2 + scrollProgress * 1.5;
+  blob.rotation.z = elapsed * 0.04;
+
+  // Scroll-driven 3D parallax for blob
+  blob.position.x = 1.8 - scrollProgress * 2.5;
+  blob.position.y = 0.2 + Math.sin(scrollProgress * Math.PI) * 1.5;
+  blob.position.z = -scrollProgress * 3;
+  blob.scale.setScalar(Math.max(0.4, 1 - scrollProgress * 0.4));
+
+  glow.position.copy(blob.position);
+  glow.scale.copy(blob.scale);
+  glow.rotation.copy(blob.rotation);
+
+  particleMaterial.uniforms.uTime.value = elapsed;
+  particles.rotation.y = elapsed * 0.015 + scrollProgress * 0.5;
+  particles.rotation.x = elapsed * 0.008;
+  particles.position.y = scrollProgress * -2;
+
+  shapes.forEach((shape, i) => {
+    shape.rotation.x += shape.userData.rotSpeed.x;
+    shape.rotation.y += shape.userData.rotSpeed.y;
+    shape.rotation.z += shape.userData.rotSpeed.z;
+    shape.position.y = shape.userData.floatY + Math.sin(elapsed * shape.userData.speed + shape.userData.offset) * 0.3 + scrollProgress * (i % 2 ? 1 : -1);
+  });
+
+  camera.position.x = mouse.x * 0.4;
+  camera.position.y = -mouse.y * 0.4;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+animate();
+}
+</script>
+
+<!-- Main Interactions -->
+<script>
+// ===== Preloader =====
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('preloader').classList.add('done');
+  }, 1800);
+});
+
+// ===== Lenis Smooth Scroll (FIXED) =====
+let lenis = null;
+if (typeof Lenis !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  lenis = new Lenis({
+    duration: 1.4,
+    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    smoothWheel: true,
+    syncTouch: false,
+    wheelMultiplier: 1,
+    touchMultiplier: 2,
+    infinite: false
+  });
+
+  function raf(time) {
+    lenis.raf(time);
+    requestAnimationFrame(raf);
+  }
+  requestAnimationFrame(raf);
+
+  // Sync with GSAP ScrollTrigger
+  if (typeof ScrollTrigger !== 'undefined') {
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => { lenis.raf(time * 1000); });
+    gsap.ticker.lagSmoothing(0);
+  }
+}
+
+// ===== Custom Cursor =====
+let cursorDot, cursorRing;
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+cursorDot = document.querySelector('.cursor-dot');
+cursorRing = document.querySelector('.cursor-ring');
+let cursorX = 0, cursorY = 0, ringX = 0, ringY = 0;
+
+document.addEventListener('mousemove', (e) => {
+  cursorX = e.clientX;
+  cursorY = e.clientY;
+  cursorDot.style.left = cursorX + 'px';
+  cursorDot.style.top = cursorY + 'px';
+});
+
+function updateRing() {
+  ringX += (cursorX - ringX) * 0.15;
+  ringY += (cursorY - ringY) * 0.15;
+  cursorRing.style.left = ringX + 'px';
+  cursorRing.style.top = ringY + 'px';
+  requestAnimationFrame(updateRing);
+}
+updateRing();
+
+document.querySelectorAll('[data-hover], a, button, .sidebar-link').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursorRing.classList.add('hover');
+    cursorDot.classList.add('hover');
+  });
+  el.addEventListener('mouseleave', () => {
+    cursorRing.classList.remove('hover');
+    cursorDot.classList.remove('hover');
+  });
+});
+}
+
+// ===== Nav scroll state =====
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  if (window.scrollY > 50) nav.classList.add('scrolled');
+  else nav.classList.remove('scrolled');
+}, { passive: true });
+
+// ===== Reveal on scroll =====
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('in');
+      revealObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -60px 0px' });
+document.querySelectorAll('.reveal, .reveal-stagger').forEach(el => revealObserver.observe(el));
+
+// ===== Parallax Layers (GSAP ScrollTrigger) =====
+if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+
+  // Hero parallax layers
+  document.querySelectorAll('.parallax-layer').forEach(layer => {
+    const speed = parseFloat(layer.dataset.speed) || 0.1;
+    gsap.to(layer, {
+      y: () => -window.innerHeight * speed * 1.5,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '#hero',
+        start: 'top top',
+        end: 'bottom top',
+        scrub: 1.2
+      }
+    });
+  });
+
+  // Section title parallax
+  document.querySelectorAll('.section-title').forEach(title => {
+    gsap.fromTo(title,
+      { y: 60 },
+      {
+        y: -40,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: title,
+          start: 'top 85%',
+          end: 'bottom 15%',
+          scrub: 1.5
+        }
+      }
+    );
+  });
+
+  // Manifesto text parallax
+  gsap.fromTo('.manifesto-text',
+    { y: 80 },
+    {
+      y: -80,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.manifesto',
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: 1.5
+      }
+    }
+  );
+
+  // Loop visual rotation tied to scroll
+  gsap.to('.loop-visual', {
+    rotation: 90,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '.loop',
+      start: 'top bottom',
+      end: 'bottom top',
+      scrub: 2
+    }
+  });
+
+  // Judge diagram parallax
+  gsap.fromTo('.judge-visual',
+    { y: 60, rotation: -5 },
+    {
+      y: -60, rotation: 5,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.judge',
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: 1.5
+      }
+    }
+  );
+
+  // Marquee speed shift on scroll
+  gsap.to('.marquee-track', {
+    duration: 1,
+    scrollTrigger: {
+      trigger: '.marquee-section',
+      start: 'top bottom',
+      end: 'bottom top',
+      scrub: 1
+    }
+  });
+}
+
+// ===== Tabs =====
+const tabs = document.querySelectorAll('.tab');
+const installCode = document.getElementById('install-code');
+const tabContent = {
+  pip: [
+    { prompt: '$', cmd: 'pip', args: 'install ghosttest' },
+    { prompt: '$', cmd: 'cd', args: 'your-python-project' },
+    { prompt: '$', cmd: 'ghost', args: 'init' },
+    { prompt: '$', cmd: 'ghost', args: 'watch' }
+  ],
+  uv: [
+    { prompt: '$', cmd: 'uv', args: 'tool install ghosttest' },
+    { prompt: '$', cmd: 'cd', args: 'your-python-project' },
+    { prompt: '$', cmd: 'ghost', args: 'init' },
+    { prompt: '$', cmd: 'ghost', args: 'watch' }
+  ]
+};
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const content = tabContent[tab.dataset.tab];
+    installCode.innerHTML = content.map(line =>
+      `<div class="code-line"><span class="prompt">${line.prompt}</span> <span class="cmd">${line.cmd}</span> ${line.args}</div>`
+    ).join('');
+  });
+});
+
+// ===== Documentation Sidebar Navigation =====
+const sidebarLinks = document.querySelectorAll('.sidebar-link');
+const docPanels = document.querySelectorAll('.docs-panel');
+
+sidebarLinks.forEach(link => {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const targetDoc = link.dataset.doc;
+
+    sidebarLinks.forEach(l => l.classList.remove('active'));
+    link.classList.add('active');
+
+    docPanels.forEach(panel => panel.classList.remove('active'));
+    const targetPanel = document.getElementById('doc-' + targetDoc);
+    if (targetPanel) targetPanel.classList.add('active');
+  });
+});
+
+// ===== Animated Terminal Demo =====
+const terminalBody = document.getElementById('terminal-body');
+const terminalScript = [
+  { type: 'cmd', text: 'ghost init', delay: 0 },
+  { type: 'out', text: '→ Scanning project AST...', delay: 400 },
+  { type: 'out', text: '→ Found 23 Python files', delay: 700 },
+  { type: 'out', text: '→ Built dependency graph (47 nodes)', delay: 1000 },
+  { type: 'ok', text: '✓ Created ghost.toml', delay: 1300 },
+  { type: 'ok', text: '✓ Created .ghost/context.json', delay: 1500 },
+  { type: 'ok', text: '✓ Initialized. Ready to watch.', delay: 1700 },
+  { type: 'cmd', text: 'ghost watch', delay: 2200 },
+  { type: 'out', text: '→ Watching for changes (debounce: 15s)', delay: 2600 },
+  { type: 'info', text: '⟳ File saved: src/calculator.py', delay: 3400 },
+  { type: 'out', text: '→ Generating test for calculator.py...', delay: 3800 },
+  { type: 'out', text: '→ Wrote tests/test_calculator.py (4 tests)', delay: 4400 },
+  { type: 'out', text: '→ Running pytest...', delay: 4800 },
+  { type: 'err', text: '✗ 1 failed, 3 passed in 0.42s', delay: 5400 },
+  { type: 'out', text: '→ Error: AssertionError on test_divide_by_zero', delay: 5800 },
+  { type: 'out', text: '→ Classifying: LOGIC error → consulting Judge...', delay: 6200 },
+  { type: 'warn', text: '⚖ Judge verdict: FIX_TEST', delay: 6800 },
+  { type: 'out', text: '→ Healing test expectation...', delay: 7200 },
+  { type: 'out', text: '→ Re-running pytest...', delay: 7600 },
+  { type: 'ok', text: '✓ 4 passed in 0.31s', delay: 8200 },
+  { type: 'ok', text: '✓ Self-healed in 1 iteration', delay: 8600 },
+  { type: 'info', text: '⟳ Watching... (press Ctrl+C to stop)', delay: 9200 }
+];
+
+let termIndex = 0;
+let termStarted = false;
+
+function startTerminal() {
+  if (termStarted) return;
+  termStarted = true;
+  terminalBody.innerHTML = '';
+  termIndex = 0;
+  runNextLine();
+}
+
+function runNextLine() {
+  if (termIndex >= terminalScript.length) {
+    setTimeout(() => {
+      terminalBody.innerHTML = '';
+      termIndex = 0;
+      runNextLine();
+    }, 4000);
+    return;
+  }
+  const line = terminalScript[termIndex];
+  const lineEl = document.createElement('div');
+  lineEl.className = 'terminal-line';
+  lineEl.style.opacity = '0';
+  lineEl.style.transition = 'opacity 0.3s';
+
+  let html = '';
+  if (line.type === 'cmd') {
+    html = `<span class="t-prompt">$</span> <span class="t-cmd">${line.text.split(' ')[0]}</span> ${line.text.split(' ').slice(1).join(' ')}`;
+  } else if (line.type === 'ok') html = `<span class="t-ok">${line.text}</span>`;
+  else if (line.type === 'err') html = `<span class="t-err">${line.text}</span>`;
+  else if (line.type === 'warn') html = `<span class="t-warn">${line.text}</span>`;
+  else if (line.type === 'info') html = `<span class="t-info">${line.text}</span>`;
+  else html = `<span class="t-out">${line.text}</span>`;
+  lineEl.innerHTML = html;
+  terminalBody.appendChild(lineEl);
+  terminalBody.scrollTop = terminalBody.scrollHeight;
+  requestAnimationFrame(() => { lineEl.style.opacity = '1'; });
+
+  termIndex++;
+  const next = terminalScript[termIndex];
+  const wait = next ? next.delay - line.delay : 1000;
+  setTimeout(runNextLine, Math.max(300, wait));
+}
+
+const termObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) startTerminal();
+  });
+}, { threshold: 0.3 });
+termObserver.observe(document.getElementById('terminal-body'));
+
+// ===== Magnetic buttons =====
+document.querySelectorAll('.btn-primary').forEach(btn => {
+  btn.addEventListener('mousemove', (e) => {
+    const rect = btn.getBoundingClientRect();
+    const x = e.clientX - rect.left - rect.width / 2;
+    const y = e.clientY - rect.top - rect.height / 2;
+    btn.style.transform = `translate(${x * 0.15}px, ${y * 0.3}px)`;
+  });
+  btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
+});
+
+// ===== Smooth anchor scroll via Lenis =====
+document.querySelectorAll('a[href^="#"]').forEach(link => {
+  link.addEventListener('click', (e) => {
+    const href = link.getAttribute('href');
+    if (href === '#' || href.length < 2) return;
+    const target = document.querySelector(href);
+    if (target && lenis) {
+      e.preventDefault();
+      lenis.scrollTo(target, { offset: -80, duration: 1.6 });
+    }
+  });
+});
+
+// ===== Tilt effect on cards =====
+document.querySelectorAll('.how-step, .feature-card, .provider-card, .testimonial').forEach(card => {
+  card.addEventListener('mousemove', (e) => {
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    card.style.transform = `perspective(1000px) rotateY(${x * 4}deg) rotateX(${-y * 4}deg) translateY(-4px)`;
+  });
+  card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+});
+</script>
+
+</body>
+</html>
